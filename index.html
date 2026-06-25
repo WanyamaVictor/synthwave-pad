@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Synthwave Pad</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="sun"></div>
+  <div class="grid-floor"></div>
+
+  <main>
+    <h1>SYNTHWAVE&nbsp;PAD</h1>
+
+    <canvas id="viz" width="900" height="160"></canvas>
+
+    <div class="controls">
+      <label>Wave
+        <select id="wave">
+          <option value="sawtooth">Saw</option>
+          <option value="square">Square</option>
+          <option value="triangle">Triangle</option>
+          <option value="sine">Sine</option>
+        </select>
+      </label>
+      <label>Reverb <span id="reverbVal">35%</span>
+        <input id="reverb" type="range" min="0" max="100" value="35" />
+      </label>
+      <label>Cutoff <span id="cutoffVal">3000</span>
+        <input id="cutoff" type="range" min="200" max="8000" value="3000" />
+      </label>
+      <label class="row"><input id="arp" type="checkbox" /> Arpeggiator</label>
+    </div>
+
+    <div class="piano" id="piano"></div>
+
+    <p class="hint">
+      Play with your keyboard: <b>A W S E D F T G Y H U J K</b> &middot;
+      <b>Z / X</b> change octave &middot; or click the keys.
+    </p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
