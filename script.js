@@ -1,8 +1,11 @@
+/* synthwave-pad v1.1.0 */
 /* Synthwave Pad — a playable Web Audio synth with a live visualizer.
    No samples, no libraries: every sound is generated in real time. */
 
 let ctx;                       // AudioContext (created on first interaction)
 let master, analyser, filter, dryGain, wetGain, convolver;
+let delayNode, feedbackGain, delayMixGain;   // tempo-synced echo
+let bpm = 115;
 let octave = 4;
 const active = new Map();      // note name -> { osc, gain }
 
@@ -16,12 +19,21 @@ const KEYS = {
 
 const ui = {
   wave: document.getElementById("wave"),
+  vol: document.getElementById("vol"),
+  volVal: document.getElementById("volVal"),
   reverb: document.getElementById("reverb"),
   reverbVal: document.getElementById("reverbVal"),
   cutoff: document.getElementById("cutoff"),
   cutoffVal: document.getElementById("cutoffVal"),
+  tempo: document.getElementById("tempo"),
+  tempoVal: document.getElementById("tempoVal"),
+  delay: document.getElementById("delay"),
+  delayMix: document.getElementById("delayMix"),
+  delayVal: document.getElementById("delayVal"),
   arp: document.getElementById("arp"),
+  noteLabels: document.getElementById("noteLabels"),
   piano: document.getElementById("piano"),
+  vuFill: document.getElementById("vuFill"),
 };
 
 /* ---------------- audio graph ---------------- */
@@ -30,7 +42,7 @@ function initAudio() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
 
   master = ctx.createGain();
-  master.gain.value = 0.8;
+  master.gain.value = (+ui.vol.value) / 100;
 
   filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
@@ -44,16 +56,32 @@ function initAudio() {
   convolver = ctx.createConvolver();
   convolver.buffer = makeImpulse(2.2, 2.5);
 
-  // voices -> filter -> [dry + wet(reverb)] -> master -> analyser -> out
+  // tempo-synced feedback delay (echo)
+  delayNode = ctx.createDelay(2.0);
+  feedbackGain = ctx.createGain();
+  feedbackGain.gain.value = 0.38;
+  delayMixGain = ctx.createGain();
+  delayMixGain.gain.value = 0;              // starts off until enabled
+
+  // voices -> filter -> [dry + wet(reverb) + echo] -> master -> analyser -> out
   filter.connect(dryGain);
   filter.connect(convolver);
   convolver.connect(wetGain);
   dryGain.connect(master);
   wetGain.connect(master);
+
+  filter.connect(delayNode);
+  delayNode.connect(feedbackGain);
+  feedbackGain.connect(delayNode);          // feedback loop
+  delayNode.connect(delayMixGain);
+  delayMixGain.connect(master);
+
   master.connect(analyser);
   analyser.connect(ctx.destination);
 
   setReverb(+ui.reverb.value);
+  setTempo(bpm);
+  setDelay(ui.delay.checked, +ui.delayMix.value);
 }
 
 // generate a simple decaying-noise impulse response for reverb
@@ -74,6 +102,30 @@ function setReverb(pct) {
   const w = pct / 100;
   if (wetGain) wetGain.gain.value = w * 0.9;
   if (dryGain) dryGain.gain.value = 1 - w * 0.4;
+}
+
+function setVolume(pct) {
+  if (master) master.gain.value = pct / 100;
+}
+
+// tempo drives both the echo time (a dotted-eighth) and the arpeggiator rate
+function beatSeconds() { return 60 / bpm; }
+function arpInterval() { return (beatSeconds() / 4) * 1000; }  // 16th notes
+
+function setTempo(newBpm) {
+  bpm = newBpm;
+  if (delayNode) {
+    const t = beatSeconds() * 0.75;         // dotted eighth = classic synthwave echo
+    delayNode.delayTime.setTargetAtTime(t, ctx.currentTime, 0.05);
+  }
+  if (arpTimer) restartArp();               // reschedule at the new rate
+}
+
+function setDelay(on, mixPct) {
+  if (!delayMixGain) return;
+  const now = ctx.currentTime;
+  const target = on ? (mixPct / 100) * 0.6 : 0;
+  delayMixGain.gain.setTargetAtTime(target, now, 0.03);
 }
 
 /* ---------------- notes ---------------- */
@@ -136,11 +188,11 @@ function maybeArp(noteIndex, oct, on) {
   if (on) arpPool.push(f);
   else arpPool = arpPool.filter((x) => x !== f);
 }
+let arpStep = 0;
 function startArp() {
-  let i = 0;
   arpTimer = setInterval(() => {
     if (!arpPool.length || !ctx) return;
-    const f = arpPool[i % arpPool.length]; i++;
+    const f = arpPool[arpStep % arpPool.length]; arpStep++;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = ui.wave.value;
@@ -150,9 +202,15 @@ function startArp() {
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(g); g.connect(filter);
     osc.start(); osc.stop(now + 0.2);
-  }, 130);
+  }, arpInterval());
 }
-function stopArp() { clearInterval(arpTimer); arpTimer = null; arpPool = []; }
+// reschedule the arp loop when the tempo changes (keeps the note pool intact)
+function restartArp() {
+  clearInterval(arpTimer);
+  arpTimer = null;
+  startArp();
+}
+function stopArp() { clearInterval(arpTimer); arpTimer = null; arpPool = []; arpStep = 0; }
 
 /* ---------------- build piano UI ---------------- */
 function buildPiano() {
@@ -169,7 +227,16 @@ function buildPiano() {
     key.dataset.id = id;
     key.dataset.note = noteIndex;
     key.dataset.oct = oct;
-    key.textContent = labels[li++] || "";
+
+    const noteEl = document.createElement("span");
+    noteEl.className = "note-name";
+    noteEl.textContent = id;              // e.g. "C4", "F#4"
+    key.appendChild(noteEl);
+
+    const keyEl = document.createElement("span");
+    keyEl.className = "key-label";
+    keyEl.textContent = labels[li++] || "";
+    key.appendChild(keyEl);
 
     key.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -179,6 +246,8 @@ function buildPiano() {
     key.addEventListener("mouseleave", () => release(id, noteIndex, oct));
     ui.piano.appendChild(key);
   }
+  // keep note-name visibility in sync after octave rebuilds
+  ui.piano.classList.toggle("show-notes", ui.noteLabels.checked);
 }
 
 function press(id, noteIndex, oct) {
@@ -227,6 +296,25 @@ ui.reverb.addEventListener("input", () => {
   ui.reverbVal.textContent = ui.reverb.value + "%";
   setReverb(+ui.reverb.value);
 });
+ui.vol.addEventListener("input", () => {
+  ui.volVal.textContent = ui.vol.value + "%";
+  setVolume(+ui.vol.value);
+});
+ui.tempo.addEventListener("input", () => {
+  ui.tempoVal.textContent = ui.tempo.value + " BPM";
+  setTempo(+ui.tempo.value);
+});
+ui.delay.addEventListener("change", () => {
+  initAudio();
+  setDelay(ui.delay.checked, +ui.delayMix.value);
+});
+ui.delayMix.addEventListener("input", () => {
+  ui.delayVal.textContent = ui.delayMix.value + "%";
+  if (ui.delay.checked) setDelay(true, +ui.delayMix.value);
+});
+ui.noteLabels.addEventListener("change", () => {
+  ui.piano.classList.toggle("show-notes", ui.noteLabels.checked);
+});
 ui.arp.addEventListener("change", () => {
   if (ui.arp.checked) { initAudio(); startArp(); }
   else stopArp();
@@ -235,6 +323,7 @@ ui.arp.addEventListener("change", () => {
 /* ---------------- visualizer ---------------- */
 const viz = document.getElementById("viz");
 const vctx = viz.getContext("2d");
+let vuLevel = 0;
 
 function drawViz() {
   requestAnimationFrame(drawViz);
@@ -247,11 +336,24 @@ function drawViz() {
     vctx.moveTo(0, viz.height / 2);
     vctx.lineTo(viz.width, viz.height / 2);
     vctx.stroke();
+    vuLevel *= 0.85;
+    if (ui.vuFill) ui.vuFill.style.height = (vuLevel * 100).toFixed(1) + "%";
     return;
   }
 
   const buf = new Uint8Array(analyser.fftSize);
   analyser.getByteTimeDomainData(buf);
+
+  // VU / level meter — RMS of the time-domain signal
+  let sum = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const s = buf[i] / 128 - 1;
+    sum += s * s;
+  }
+  const rms = Math.sqrt(sum / buf.length);
+  const level = Math.min(1, rms * 2.2);          // scale for a livelier meter
+  vuLevel += (level - vuLevel) * 0.35;           // smooth the needle
+  if (ui.vuFill) ui.vuFill.style.height = (vuLevel * 100).toFixed(1) + "%";
 
   // glowing oscilloscope
   vctx.lineWidth = 3;

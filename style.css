@@ -20,6 +20,22 @@ html, body {
   background: linear-gradient(180deg, #ffe35b 0%, #ff8e3c 45%, #ff2d8f 100%);
   box-shadow: 0 0 120px rgba(255, 120, 180, 0.6);
   z-index: 0;
+  animation: sunPulse 5.5s ease-in-out infinite;
+}
+@keyframes sunPulse {
+  0%, 100% {
+    transform: translateX(-50%) scale(1);
+    box-shadow: 0 0 110px rgba(255, 120, 180, 0.55);
+    filter: brightness(1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.035);
+    box-shadow: 0 0 160px rgba(255, 150, 200, 0.8);
+    filter: brightness(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun { animation: none; }
 }
 .sun::after {
   content: "";
@@ -70,13 +86,39 @@ h1 {
   text-shadow: 0 0 30px rgba(255, 99, 198, 0.6);
 }
 
-#viz {
+.scope {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
   width: min(92vw, 900px);
+}
+#viz {
+  flex: 1;
+  min-width: 0;
   height: 160px;
   border-radius: 12px;
   background: rgba(10, 4, 24, 0.5);
   border: 1px solid rgba(255, 99, 198, 0.4);
   box-shadow: 0 0 40px rgba(255, 99, 198, 0.2) inset;
+}
+/* VU / level meter */
+.vu {
+  position: relative;
+  width: 16px;
+  height: 160px;
+  border-radius: 10px;
+  background: rgba(10, 4, 24, 0.5);
+  border: 1px solid rgba(255, 99, 198, 0.4);
+  box-shadow: 0 0 40px rgba(255, 99, 198, 0.2) inset;
+  overflow: hidden;
+}
+.vu-fill {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 0%;
+  background: linear-gradient(0deg, #7ef9ff 0%, #ff63c6 55%, #ffe35b 100%);
+  box-shadow: 0 0 18px rgba(255, 99, 198, 0.7);
+  transition: height 0.06s linear;
 }
 
 .controls {
@@ -133,6 +175,23 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #ff63c6; }
 }
 .key.active { background: linear-gradient(180deg, #ff8ad8, #ff2d8f); color: #fff; transform: translateY(2px); }
 .key.black.active { background: linear-gradient(180deg, #ff63c6, #b3157a); }
+
+/* note-name label (hidden until toggled) */
+.key .note-name {
+  position: absolute;
+  top: 6px;
+  left: 0; right: 0;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #b98fd6;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.key.black .note-name { color: #e6c4ff; }
+.piano.show-notes .key .note-name { opacity: 1; }
+.key.active .note-name { color: #fff; }
 
 .hint { font-size: 12px; color: #ffd6f4cc; text-align: center; }
 .hint b { color: #fff; }

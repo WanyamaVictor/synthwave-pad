@@ -13,7 +13,12 @@
   <main>
     <h1>SYNTHWAVE&nbsp;PAD</h1>
 
-    <canvas id="viz" width="900" height="160"></canvas>
+    <div class="scope">
+      <canvas id="viz" width="900" height="160"></canvas>
+      <div class="vu" title="Output level">
+        <div class="vu-fill" id="vuFill"></div>
+      </div>
+    </div>
 
     <div class="controls">
       <label>Wave
@@ -24,13 +29,24 @@
           <option value="sine">Sine</option>
         </select>
       </label>
+      <label>Volume <span id="volVal">80%</span>
+        <input id="vol" type="range" min="0" max="100" value="80" />
+      </label>
       <label>Reverb <span id="reverbVal">35%</span>
         <input id="reverb" type="range" min="0" max="100" value="35" />
       </label>
       <label>Cutoff <span id="cutoffVal">3000</span>
         <input id="cutoff" type="range" min="200" max="8000" value="3000" />
       </label>
+      <label>Tempo <span id="tempoVal">115 BPM</span>
+        <input id="tempo" type="range" min="60" max="200" value="115" />
+      </label>
+      <label>Echo Mix <span id="delayVal">30%</span>
+        <input id="delayMix" type="range" min="0" max="100" value="30" />
+      </label>
+      <label class="row"><input id="delay" type="checkbox" /> Echo</label>
       <label class="row"><input id="arp" type="checkbox" /> Arpeggiator</label>
+      <label class="row"><input id="noteLabels" type="checkbox" /> Note names</label>
     </div>
 
     <div class="piano" id="piano"></div>
